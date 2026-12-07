@@ -49,6 +49,36 @@ test_that("TransferData default work", {
   expect_equal(ncol(pred.assay@meta.features), 0)
 })
 
+test_that("TransferData aligns named label vectors to reference cells", {
+  labels <- setNames(as.character(ref$RNA_snn_res.1), colnames(ref))
+  factor.labels <- setNames(factor(labels), names(labels))
+
+  expect_identical(
+    TransferData(anchorset = anchors, refdata = rev(labels), verbose = FALSE),
+    preds.standard
+  )
+  expect_identical(
+    TransferData(anchorset = anchors, refdata = rev(factor.labels), verbose = FALSE),
+    preds.standard
+  )
+})
+
+test_that("TransferData skips named label vectors with mismatched cell IDs", {
+  labels <- setNames(as.character(ref$RNA_snn_res.1), colnames(ref))
+  duplicate.labels <- labels
+  names(duplicate.labels)[1] <- names(duplicate.labels)[2]
+
+  expect_warning(
+    predictions <- TransferData(
+      anchorset = anchors,
+      refdata = list(valid = labels, invalid = duplicate.labels),
+      verbose = FALSE
+    ),
+    "names of the provided refdata vector"
+  )
+  expect_identical(predictions, list(valid = preds.standard, invalid = NULL))
+})
+
 test_that("TransferData can return predictions assay, ", {
   pred.assay <- TransferData(anchorset = anchors, refdata = ref$RNA_snn_res.1, prediction.assay = TRUE, verbose = FALSE)
   expect_true(inherits(pred.assay, "Assay"))
