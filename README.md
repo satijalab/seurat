@@ -45,3 +45,7 @@ Improvements and new features are added on a regular basis.
 ## Code of conduct
 
 We are committed to fostering a welcoming and respectful community. _All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md)._
+
+## Related MCP resources
+
+- [Ensembl Genomics Variants MCP](https://mcpstamp.com/free-servers/ensembl-genomics-variants-mcp/) provides zero-key lookups for Ensembl gene annotations, sequences, and genomic variants in MCP workflows.
