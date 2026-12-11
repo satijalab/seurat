@@ -4,6 +4,8 @@
 
 ### Fixes
 
+- Fixed `TransferData` for the case when a named `refdata` vector has an order that differs from the reference cell order used to find anchors [[#10562](https://github.com/satijalab/seurat/pull/10562)]
+
 # Seurat 6.0.1 (2026-11-26)
 
 ### Fixes
