@@ -1007,16 +1007,8 @@ FindTransferAnchors <- function(
       key = "ProjectPC_",
       assay = reference.assay
     )
-    # combined.ob <- suppressWarnings(expr = merge(
-    #   x = DietSeurat(object = reference, counts = FALSE),
-    #   y = DietSeurat(object = query, counts = FALSE),
-    # ))
-    ref.diet <- DietSeurat(object = reference, counts = FALSE)
-    query.diet <- DietSeurat(object = query, counts = FALSE)
-
-    counts.list <- list(reference = LayerData(ref.diet[[reference.assay]], layer = "data"))
-    query.data.list <- list()
-    for (i in Layers(object = query.diet[[reference.assay]], search = "data")) {
+    counts.list <- list(reference = LayerData(reference[[reference.assay]], layer = "data"))
+    for (i in Layers(object = query[[reference.assay]], search = "data")) {
       data.layer.name <- gsub(pattern = "data.", replacement = "", x = i)
       counts.list[[data.layer.name]] <- LayerData(object = query[[reference.assay]], layer = i)
     }
@@ -3584,7 +3576,7 @@ TransferData <- function(
   transfer.results <- list()
   for (rd in 1:length(x = refdata)) {
     if (isFALSE(x = refdata[[rd]])) {
-      transfer.results[[rd]] <- NULL
+      transfer.results[rd] <- list(NULL)
       next
     }
     rd.name <- names(x = refdata)[rd]
@@ -6339,6 +6331,17 @@ ValidateParams_TransferData <- function(
                   "Length of vector required: ", length(x = reference.cells),
                   "\nSkipping element ", i, ".", call. = FALSE, immediate. = TRUE)
           refdata[[i]] <- FALSE
+        } else if (!is.null(x = names(x = refdata[[i]]))) {
+          refdata.cells <- names(x = refdata[[i]])
+          cell.order <- match(x = reference.cells, table = paste0(refdata.cells, "_reference"))
+          if (anyNA(x = refdata.cells) || anyNA(x = cell.order)) {
+            warning("Some (or all) of the names of the provided refdata vector ",
+                    "don't match the reference cells used in anchor finding ",
+                    "\nSkipping element ", i, ".", call. = FALSE, immediate. = TRUE)
+            refdata[[i]] <- FALSE
+          } else {
+            refdata[[i]] <- refdata[[i]][cell.order]
+          }
         }
         label.transfer[[i]] <- TRUE
       } else if (inherits(x = refdata[[i]], what = c("dgCMatrix", "matrix"))) {
