@@ -4399,18 +4399,16 @@ FindIntegrationMatrix <- function(
   data.use1 <- t(x = GetAssayData(
     object = object,
     assay = assay,
-    layer = "data")[features.integrate, nn.cells1]
+    layer = "data")[features.integrate, nn.cells1, drop = FALSE]
   )
   data.use2 <- t(x = GetAssayData(
     object = object,
     assay = assay,
-    layer = "data")[features.integrate, nn.cells2]
+    layer = "data")[features.integrate, nn.cells2, drop = FALSE]
   )
   anchors1 <- nn.cells1[anchors[, "cell1"]]
   anchors2 <- nn.cells2[anchors[, "cell2"]]
-  data.use1 <- data.use1[anchors1, ]
-  data.use2 <- data.use2[anchors2, ]
-  integration.matrix <- data.use2 - data.use1
+  integration.matrix <- SubtractAnchorPairs(data.use1, data.use2, anchors1, anchors2)
   object <- SetIntegrationData(
     object = object,
     integration.name = integration.name,
@@ -4418,6 +4416,75 @@ FindIntegrationMatrix <- function(
     new.data = integration.matrix
   )
   return(object)
+}
+
+# Matrix aggregates both operands' triplets. Split features before expanding
+# repeated anchor pairs so even dense residuals stay within the index limit.
+SubtractAnchorPairs <- function(
+  data.use1, data.use2, anchors1, anchors2,
+  triplet.limit = .Machine$integer.max, output.limit = .Machine$integer.max
+) {
+  p <- ncol(data.use2)
+  n <- length(anchors2)
+  if (ncol(data.use1) != p || length(anchors1) != n) {
+    stop("Expected matching feature counts and paired anchor indices")
+  }
+  if (!inherits(data.use1, 'dgCMatrix') || !inherits(data.use2, 'dgCMatrix')) {
+    return(data.use2[anchors2, , drop = FALSE] - data.use1[anchors1, , drop = FALSE])
+  }
+  for (limit in list(triplet.limit, output.limit)) {
+    stopifnot(is.numeric(limit), length(limit) == 1L, limit >= 0,
+              limit <= .Machine$integer.max, limit == floor(limit))
+  }
+
+  # Match names once; masks and exclusions are not one position per pair.
+  positions <- function(ids, data) {
+    if (is.character(ids)) ids <- match(ids, rownames(data), incomparables = NA)
+    if (!is.numeric(ids) || !is.null(dim(ids)) || anyNA(ids) ||
+        any(ids < 1 | ids > nrow(data) | ids != floor(ids))) {
+      stop("Expected valid anchor cell names or positive row positions")
+    }
+    as.integer(ids)
+  }
+  i <- positions(anchors1, data.use1)
+  j <- positions(anchors2, data.use2)
+  if (2 * n * p <= triplet.limit) {
+    blocks <- list(seq_len(p))
+  } else {
+    # Target 64M positions per operand, subject to the hard triplet limit.
+    width <- min(floor(triplet.limit / (2 * n)), max(1, floor(64e6 / n)))
+    if (width < 1) stop("Too many anchor pairs for a single feature shard")
+    blocks <- lapply(seq.int(1, p, by = width), function(start) {
+      seq.int(start, min(start + width - 1, p))
+    })
+  }
+  stored <- 0
+  for (k in seq_along(blocks)) {
+    cols <- blocks[[k]]
+    blocks[[k]] <- data.use2[j, cols, drop = FALSE] - data.use1[i, cols, drop = FALSE]
+    stored <- stored + length(blocks[[k]]@x)
+    if (stored > output.limit) stop("The final integration matrix exceeds the sparse index limit")
+  }
+  if (length(blocks) == 1L) return(blocks[[1L]])
+  return(JoinIntegrationShards(blocks))
+}
+
+# Internal to SubtractAnchorPairs: Matrix subtraction returns tightly packed
+# CSC slots with consistent dimnames across shards. Concatenate each payload once
+# and reconstruct pointers from column lengths, avoiding repeated S4 cbind2.
+JoinIntegrationShards <- function(shards) {
+  collect <- function(f) unlist(lapply(shards, f), use.names = FALSE)
+  counts <- collect(function(s) diff(s@p))
+  labels <- dimnames(shards[[1L]])
+  labels[2L] <- list(unlist(lapply(shards, colnames), use.names = TRUE))
+  return(new(
+    Class = 'dgCMatrix',
+    Dim = c(nrow(shards[[1L]]), length(counts)),
+    Dimnames = labels,
+    p = c(0L, cumsum(counts)),
+    i = collect(function(s) s@i),
+    x = collect(function(s) s@x)
+  ))
 }
 
 # Find nearest neighbors
