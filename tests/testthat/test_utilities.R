@@ -57,6 +57,16 @@ test_that("AverageExpression works for different layers", {
   )
   })
 
+test_that("AverageExpression averages split data layers on the original scale", {
+  counts <- matrix(1:8, nrow = 2, dimnames = list(c("x", "y"), paste0("c", 1:4)))
+  assay <- CreateAssay5Object(counts = as.sparse(counts), data = log1p(as.sparse(counts)))
+  obj <- CreateSeuratObject(counts = assay)
+  obj$group <- c("a", "b", "a", "b")
+  obj[["RNA"]] <- split(obj[["RNA"]], f = c(1, 1, 2, 2))
+  avg <- AverageExpression(obj, group.by = "group")$RNA
+  expect_equal(unname(as.matrix(avg)), matrix(3:6, nrow = 2))
+})
+
 test_that("AverageExpression handles features properly", {
   features <- rownames(x = object)[1:10]
 

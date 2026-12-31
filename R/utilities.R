@@ -1472,7 +1472,7 @@ PseudobulkExpression.StdAssay <- function(
                         layer = layers.set[i],
                         features = features.assay
                         )
-    if (layers.set[i] == "data") {
+    if (layers.set[i] == "data" || isTRUE(layer == "data")) {
       data.use.i <- expm1(x = data.i)
       if (any(data.use.i == Inf)) {
         warning("Exponentiation yielded infinite values. `data` may not be log-normed.")
