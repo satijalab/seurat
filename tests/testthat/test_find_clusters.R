@@ -88,6 +88,22 @@ test_that("FindClusters works with the leidenbase method", {
   expect_no_warning(FindClusters(test_case, algorithm = 4, leiden_method = "leidenbase", random.seed = 1))
 })
 
+test_that("leidenbase FindClusters uses SNN edge weights", {
+  skip_on_cran()
+  skip_if_not_installed("leidenbase")
+  ids <- paste0("c", 1:10)
+  same <- outer(1:10 <= 5, 1:10 <= 5, "==")
+  w <- matrix(ifelse(same, 1, 0.05), 10, dimnames = list(ids, ids))
+  g <- as.Graph(as(w, "CsparseMatrix"))
+  lb <- FindClusters(
+    g,
+    algorithm = 4,
+    leiden_method = "leidenbase",
+    random.seed = 1
+  )[[1]]
+  expect_equal(outer(as.integer(lb), as.integer(lb), "=="), same)
+})
+
 test_that("`FindClusters` works if passed a vector of resolutions", {
   test_case <- get_findclusters_test_data()
   resolutions <- seq(0.4, 0.8, by = 0.1)

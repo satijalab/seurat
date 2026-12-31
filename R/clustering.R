@@ -1980,11 +1980,16 @@ RunLeiden <- function(
       stop("Package 'leidenbase' is required for leiden_method = 'leidenbase'. Please install it with: install.packages('leidenbase')")
     }
 
+    edge_weights <- if (isTRUE(igraph::is_weighted(input))) {
+      igraph::E(input)$weight
+    } else {
+      NULL
+    }
     partition <- leidenbase::leiden_find_partition(
       input,
       partition_type = partition.type,
       initial_membership = initial.membership,
-      edge_weights = NULL,
+      edge_weights = edge_weights,
       node_sizes = node.sizes,
       resolution_parameter = resolution.parameter,
       seed = random.seed,
